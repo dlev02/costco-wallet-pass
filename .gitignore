@@ -1,0 +1,48 @@
+# Environment files and secrets (only the placeholder template is tracked)
+.env
+.env.*
+!.env.example
+
+# Runtime data: SQLite database holding member numbers, device IDs, and tokens
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+*.db
+
+# Certificates and private keys (real Apple ones and local dev ones)
+certs/
+certs-dev/
+*.pem
+*.key
+*.p12
+*.pfx
+*.p8
+*.cer
+*.crt
+*.der
+*.csr
+*.srl
+
+# Built passes (contain a member number, live QR payload, and PassKit auth token)
+*.pkpass
+
+# Personal headshots and custom logos: everything in assets/ stays local except the README
+assets/*
+!assets/README.md
+
+# Proxy captures from device_id discovery (contain Costco session tokens)
+*.har
+*.flow
+*.mitm
+*.mobileconfig
+
+# OS, editor, and tooling noise
+.DS_Store
+Thumbs.db
+node_modules/
+npm-debug.log*
+*.log
+.vscode/
+.idea/

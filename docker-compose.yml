@@ -1,0 +1,28 @@
+services:
+  costco-wallet-pass:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=32m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # Bind loopback only so a TLS reverse proxy (Caddy/Nginx) fronts all external traffic
+      - "127.0.0.1:8787:8787"
+    env_file:
+      - .env
+    # Cap container logs so the unauthenticated Apple Wallet /v1/log endpoint cannot fill the disk
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    volumes:
+      # On Linux, create and chown to uid 1000 (node) before starting:
+      # mkdir -p data certs && sudo chown -R 1000:1000 data certs
+      - ./data:/app/data
+      - ./certs:/app/certs:ro
+      - ./assets:/app/assets:ro

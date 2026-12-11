@@ -1,0 +1,20 @@
+{
+  "name": "costco-wallet-pass",
+  "version": "1.0.0",
+  "description": "Self-hosted live-updating Apple Wallet pass server for Costco rotating QR membership cards (iPhone + Apple Watch + Shortcuts)",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev:demo": "node scripts/dev-demo.js",
+    "test": "node --test test/*.test.js",
+    "verify-qr": "node scripts/verify-qr.js",
+    "members": "node scripts/manage-members.js",
+    "build-pass": "node scripts/build-pass.js",
+    "setup-dev-certs": "node scripts/setup-dev-certs.js"
+  }
+}
