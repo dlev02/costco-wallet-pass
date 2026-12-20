@@ -44,12 +44,17 @@ Confirm the `device_id` matches a live QR before setting up certificates.
    - Open Safari -> go to `http://mitm.it` -> download the iOS profile.
    - **Settings -> General -> VPN & Device Management** -> install the `mitmproxy` profile.
    - **Settings -> General -> About -> Certificate Trust Settings** -> toggle full trust ON for `mitmproxy`.
-3. Have the user open the **Costco** app and tap the **Card** (Digital Membership) tab once.
-4. Capture the `device_id` UUID sent in the Costco API request headers/body (typically an uppercase UUID like `XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX` on iOS).
-5. Capture one live 30-digit QR string from the Costco app (user can show it to a webcam/barcode reader or scan it with another phone) and run:
+3. Have the user fully close and reopen the **Costco** app, then open the **Card** (Digital Membership) tab.
+   - The app usually shows the card from its local cache, so no identifying request goes out. If nothing useful is captured, have the user **sign out of the Costco app and sign back in**, then open the card again. Signing out does not change the iOS `device_id`, so the existing digital card keeps working.
+   - If you see `TLS handshake failed` for every host, the user skipped the **Certificate Trust Settings** toggle.
+4. Capture the `device_id` UUID (an uppercase UUID like `XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX` on iOS).
+   - **Do not filter by `costco.com` hosts only.** As of December 2026 the ID was not in any Costco API header. It appeared as `device.id` in the JSON response from the sign-in provider (`cloud.noknok.com/.../nnl/auth`), which is called during sign-in.
+   - Easiest approach: run a small `mitmdump -s` addon that records every UUID-shaped value seen in request headers, bodies, and responses (skipping `Authorization`/`Cookie` headers and Apple/iCloud hosts), then test every candidate against the live QR. One candidate matching the exact 5-minute window is a reliable result.
+5. Capture one live 30-digit QR string from the Costco app. iOS blocks screenshots of the card, so have the user **photograph the screen with another phone** and AirDrop the photo (or show it to a webcam), decode it (for example with the browser `BarcodeDetector` API), and run:
    ```bash
    npm run verify-qr -- <LIVE_30_DIGIT_QR> --device-id "<CAPTURED_DEVICE_ID>"
    ```
+   If the photo is a few minutes old, verify against the photo's timestamp rather than "now" (the QR token rotates every 5 minutes).
 6. Confirm it prints **`MATCHED!`**.
 7. **Immediately clean up the user's iPhone:** Turn Wi-Fi HTTP Proxy back to **Off**, and delete the `mitmproxy` profile under **Settings -> General -> VPN & Device Management** (this also removes its certificate trust).
 8. **Clean up the capture host:** Stop `mitmproxy` and delete any saved flows or exports; they contain the user's Costco session tokens.
@@ -226,6 +231,17 @@ When pasting the token into the `Authorization` header, **replace `<YOUR_REFRESH
 2. **Hands-Free Arrival Automation:** Shortcuts -> **Automation** tab -> **+** -> **Arrive** -> pick your Costco warehouse(s) (0.25-0.5 mi radius) -> select **Run Immediately** -> select **Costco Card**.
 3. **Fast 1-Tap Triggers:** Add the Shortcut to an Apple Watch face complication / Smart Stack, iPhone Lock Screen button, Control Center, Action Button, or trigger via *"Hey Siri, Costco card"*.
 
+### Option C: Agent Builds the Shortcut on the User's Mac and Sends It (Easiest for Family Members)
+
+If the agent can control the user's Mac (Shortcuts app), it can hand the user a ready-to-run Shortcut with nothing to edit. **Confirm with the user before sending**, because the file contains that member's refresh token.
+
+1. In **Shortcuts** on the Mac, duplicate an existing working Costco shortcut (or create one with the Option B actions). Rename it (for example `Costco Card (Mom)`).
+2. Open it, expand **Get Contents of URL**, show **Headers**, and set `Authorization` to `Bearer <MEMBER_REFRESH_TOKEN>` for **this member** (no angle brackets).
+3. Click **Run** once and confirm the output shows a `validUntil` timestamp. A `401` means the token is wrong.
+4. **File -> Export... -> For: Anyone** and save a `.shortcut` file. Apple signs it through iCloud so it can be imported on any iPhone. The `shortcuts sign` CLI is an alternative, but it can fail from sandboxed agent shells with `Couldn't communicate with a helper application`; the Shortcuts app export works.
+5. Send the file to the member's iPhone (iMessage attachment or AirDrop). They tap **Add Shortcut** and are done. On recent iOS versions, an **Arrive** automation built into the shortcut is shared along with it.
+6. **Clean up:** delete the duplicate from the Mac's Shortcuts library (it syncs to the owner's iPhone via iCloud and would refresh the wrong pass there), and delete the exported `.shortcut` file.
+
 ---
 
 ## Step 7: Adding Family Members & Real-World Tips
@@ -235,7 +251,7 @@ The server is multi-member out of the box. Everything from Steps 2-4 is already 
 1. Capture the family member's `device_id` (**Path B** is easiest for parents so zero profiles/certs touch their iPhone; **Path A** if they also want the Costco app's digital card active).
 2. Prepare their optional headshot (`member2.png`, `member2@2x.png`, `member2@3x.png`).
 3. Run `npm run members -- add --serial costco-member-02 ...`.
-4. Send them their single-use Safari install link and share the Apple Shortcut with their bearer token swapped in.
+4. Send them their single-use Safari install link, then give them a Shortcut with **their own** bearer token. Option C in Step 6 (agent builds and sends a signed `.shortcut`) is the easiest. If you share an existing member's Shortcut instead, the `Authorization` header must be changed, or it will refresh the other member's pass.
 
 ### Day-to-Day Tips to Share with the User
 - **Instant fallback if you forget the Shortcut (or Low Power Mode delays a push):** Open the pass in Apple Wallet -> tap **`...`** -> **Pass Details** -> **pull down to refresh**. Apple Wallet fetches the current 5-minute QR immediately.
