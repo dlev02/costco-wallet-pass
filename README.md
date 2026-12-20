@@ -155,7 +155,7 @@ In the iOS **Shortcuts** app (on Apple Intelligence-enabled iPhones), you can pa
 
 - **Gas pump NFC clash:** Costco gas pumps put the contactless payment pad right next to the optical QR scanner. Scan from your **Apple Watch** (completely avoids Apple Pay waking up) or angle your iPhone slightly away from the tap pad.
 - **Pull-to-refresh fallback:** If you forget to trigger the Shortcut or Low Power Mode delays a background push, tap `...` -> **Pass Details** and pull down to force an immediate refresh.
-- **Adding family members:** Everything except `device_id` is already done once your server is running. Adding another family member takes ~5 minutes with `npm run members -- add`.
+- **Adding family members:** Everything except `device_id` is already done once your server is running. Adding another family member takes ~5 minutes with `npm run members -- add`. Each member needs a Shortcut with their own refresh token; an agent with access to your Mac can build it in the Shortcuts app and send them a signed `.shortcut` file (see `AGENT_SETUP.md` Step 6, Option C).
 
 ## Disclaimer
 
