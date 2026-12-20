@@ -37,6 +37,8 @@ assets/*
 *.flow
 *.mitm
 *.mobileconfig
+device-id-candidates.txt
+capture-hosts.txt
 
 # OS, editor, and tooling noise
 .DS_Store
