@@ -62,13 +62,17 @@ npm run dev:demo
 
 ### 1. Capture & Verify Your `device_id`
 Choose whichever path fits you:
-- **Path A (Keep BOTH the official Costco app AND Apple Wallet active on iPhone):** Temporarily route your iPhone's Wi-Fi HTTP proxy through `mitmproxy`/Proxyman on your local network for 60 seconds, open the Costco app's Digital Membership tab once to capture your `device_id`, then turn the proxy off and delete the profile immediately.
+- **Path A (Keep BOTH the official Costco app AND Apple Wallet active on iPhone):** Temporarily route your iPhone's Wi-Fi HTTP proxy through `mitmproxy`/Proxyman on your local network with the bundled addon (`mitmdump -s scripts/capture-device-id.py`), use the Costco app for about a minute (open the Digital Membership card, tap a few tabs; no sign-out needed) to capture your `device_id`, then turn the proxy off and delete the profile immediately.
 - **Path B (Zero profiles or certs on iPhone; ideal for parents/family):** Activate the member's digital card once on a controlled device (such as an Android emulator where `ANDROID_ID` is readable directly) and use that `device_id`. Their physical plastic card and Apple Wallet pass both work normally without touching their iPhone (just do not tap "Transfer to this device" inside the official Costco iOS app).
 
 Verify your `device_id` reproduces a live 30-digit Costco QR scan before creating certificates:
 
 ```bash
 npm run verify-qr -- <LIVE_30_DIGIT_QR> --device-id "<YOUR_DEVICE_ID>"
+
+# Or test every candidate captured by scripts/capture-device-id.py at once,
+# using the time the QR was shown (e.g. the timestamp of a photo of it):
+npm run verify-qr -- <LIVE_30_DIGIT_QR> --candidates device-id-candidates.txt --time <QR_TIME_ISO>
 ```
 
 ### 2. Create Apple Wallet Certificates

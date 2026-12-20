@@ -25,7 +25,8 @@ Before starting, ask the user for any missing items from this short list in one 
    - **Path B (Zero profiles or certs on their iPhone; Apple Wallet becomes their primary digital card):** The agent spins up an Android emulator (or uses a spare phone) to read `ANDROID_ID` and activate the digital membership card there once. Their physical plastic card and Apple Wallet pass both work normally, and nothing is ever installed on their iPhone. (Tradeoff: the Digital Card tab inside the official Costco iOS app will say it is registered on another device, so they should not tap "Transfer to this device" inside the Costco app.)
    - *Recommendation:* Use **Path A** if the user actively wants the Costco app's digital card as a backup on their iPhone; use **Path B** if they want Apple Wallet as their main card or are setting up family members / parents without touching their iPhones.
 5. **Headshot photo (optional, strongly recommended for checkout):** Ask the user to drop a portrait photo (or tell the agent which photo source they want to pull from). Explain you can auto-orient, crop to a clean square, optionally clean up the background/lighting, and resize to crisp `@1x`/`@2x`/`@3x` PNGs.
-6. **Local Costco warehouse(s) (optional):** City/store name(s) if they want GPS coordinates added to `DEFAULT_LOCATIONS_JSON` so the pass automatically pops up on their iPhone Lock Screen when pulling into Costco.
+6. **Adding a family member to an existing server?** Only items 3 to 5 apply. Ask once for: their name exactly as on the card, membership number, tier, a headshot (AirDrop to the Mac is easiest), and confirm that (a) their iPhone is with the user on the same Wi-Fi as the capture host and (b) a second phone is available to photograph the Costco QR (iOS blocks screenshots of it). Never ask for their Costco password; the capture does not need it.
+7. **Local Costco warehouse(s) (optional):** City/store name(s) if they want GPS coordinates added to `DEFAULT_LOCATIONS_JSON` so the pass automatically pops up on their iPhone Lock Screen when pulling into Costco.
 
 ---
 
@@ -38,26 +39,34 @@ Confirm the `device_id` matches a live QR before setting up certificates.
 
 ### Path A: Keep Official Costco App Active (iPhone 60-Second Wi-Fi Capture)
 
-1. Run `mitmproxy` (or `mitmdump`) on a Mac/PC on the same Wi-Fi as the user's iPhone (e.g. port `8080`).
+1. Run `mitmdump` with the bundled addon on a Mac/PC on the same Wi-Fi as the user's iPhone. It records only UUID-shaped values (never `Authorization`/`Cookie`) to `device-id-candidates.txt`, plus a host log for troubleshooting:
+   ```bash
+   pip install mitmproxy   # or: brew install mitmproxy (a venv works fine)
+   mitmdump --listen-port 8080 -q -s scripts/capture-device-id.py
+   ```
+   Find the host's LAN IP with `ipconfig getifaddr en0` (macOS) or `ipconfig` (Windows).
 2. Guide the user through 4 quick taps on iPhone:
    - **Settings -> Wi-Fi -> (i) -> Configure Proxy -> Manual** -> enter host LAN IP and port `8080`.
    - Open Safari -> go to `http://mitm.it` -> download the iOS profile.
    - **Settings -> General -> VPN & Device Management** -> install the `mitmproxy` profile.
    - **Settings -> General -> About -> Certificate Trust Settings** -> toggle full trust ON for `mitmproxy`.
-3. Have the user fully close and reopen the **Costco** app, then open the **Card** (Digital Membership) tab.
-   - The app usually shows the card from its local cache, so no identifying request goes out. If nothing useful is captured, have the user **sign out of the Costco app and sign back in**, then open the card again. Signing out does not change the iOS `device_id`, so the existing digital card keeps working.
-   - If you see `TLS handshake failed` for every host, the user skipped the **Certificate Trust Settings** toggle.
+3. Have the user fully close and reopen the **Costco** app, open the **Card** (Digital Membership) tab, **tap through a few other tabs, and leave the app open for about a minute**.
+   - The card itself is drawn from a local cache, so opening it alone may send nothing useful. The request that carries the ID fires as the app refreshes its session in the background, which happened within about a minute of normal use. Signing out is **not** required; try it only if a few minutes of use still captures nothing (signing out does not change the iOS `device_id`).
+   - If `capture-hosts.txt` shows `TLSFAIL` for Costco hosts, the user skipped the **Certificate Trust Settings** toggle. `TLSFAIL` for Apple/iCloud hosts is normal (they pin certificates) and harmless.
 4. Capture the `device_id` UUID (an uppercase UUID like `XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX` on iOS).
    - **Do not filter by `costco.com` hosts only.** As of December 2026 the ID was not in any Costco API header. It appeared as `device.id` in the JSON response from the sign-in provider (`cloud.noknok.com/.../nnl/auth`), which is called during sign-in.
-   - Easiest approach: run a small `mitmdump -s` addon that records every UUID-shaped value seen in request headers, bodies, and responses (skipping `Authorization`/`Cookie` headers and Apple/iCloud hosts), then test every candidate against the live QR. One candidate matching the exact 5-minute window is a reliable result.
+   - `scripts/capture-device-id.py` already scans every non-Apple host, so you do not need to know where it appears. Expect a few hundred candidates; step 5 tests them all at once.
 5. Capture one live 30-digit QR string from the Costco app. iOS blocks screenshots of the card, so have the user **photograph the screen with another phone** and AirDrop the photo (or show it to a webcam), decode it (for example with the browser `BarcodeDetector` API), and run:
    ```bash
+   npm run verify-qr -- <LIVE_30_DIGIT_QR> --candidates device-id-candidates.txt --time <PHOTO_TIME_ISO>
+   # or, for a single known ID:
    npm run verify-qr -- <LIVE_30_DIGIT_QR> --device-id "<CAPTURED_DEVICE_ID>"
    ```
-   If the photo is a few minutes old, verify against the photo's timestamp rather than "now" (the QR token rotates every 5 minutes).
+   Use the photo's capture time for `--time` (the token rotates every 5 minutes; the default tolerance is +/-2 windows). Exactly one match is a reliable result. Check the decoded member number matches the member before trusting it.
+   - iPhone photos arrive as HEIC. On macOS, `sips` and Quick Look thumbnails can render some HEIC files as solid black from agent sandboxes; decoding with the `heic-convert` npm package avoids that.
 6. Confirm it prints **`MATCHED!`**.
 7. **Immediately clean up the user's iPhone:** Turn Wi-Fi HTTP Proxy back to **Off**, and delete the `mitmproxy` profile under **Settings -> General -> VPN & Device Management** (this also removes its certificate trust).
-8. **Clean up the capture host:** Stop `mitmproxy` and delete any saved flows or exports; they contain the user's Costco session tokens.
+8. **Clean up the capture host:** Stop `mitmdump`, delete `device-id-candidates.txt` and `capture-hosts.txt`, and delete the mitmproxy CA directory (`~/.mitmproxy`, or the `--set confdir=` you used). Deleting the CA key means a forgotten profile on the iPhone can no longer be used to intercept anything.
 
 ### Path B: Zero Profiles on User's iPhone (Android Emulator / Spare Device)
 
@@ -239,8 +248,13 @@ If the agent can control the user's Mac (Shortcuts app), it can hand the user a 
 2. Open it, expand **Get Contents of URL**, show **Headers**, and set `Authorization` to `Bearer <MEMBER_REFRESH_TOKEN>` for **this member** (no angle brackets).
 3. Click **Run** once and confirm the output shows a `validUntil` timestamp. A `401` means the token is wrong.
 4. **File -> Export... -> For: Anyone** and save a `.shortcut` file. Apple signs it through iCloud so it can be imported on any iPhone. The `shortcuts sign` CLI is an alternative, but it can fail from sandboxed agent shells with `Couldn't communicate with a helper application`; the Shortcuts app export works.
-5. Send the file to the member's iPhone (iMessage attachment or AirDrop). They tap **Add Shortcut** and are done. On recent iOS versions, an **Arrive** automation built into the shortcut is shared along with it.
-6. **Clean up:** delete the duplicate from the Mac's Shortcuts library (it syncs to the owner's iPhone via iCloud and would refresh the wrong pass there), and delete the exported `.shortcut` file.
+5. Send the file to the member's iPhone. **AirDrop is the most reliable:** it opens straight into **Add Shortcut**. A `.shortcut` sent as an iMessage attachment often does nothing when tapped; tell the recipient to long-press it -> **Share** -> **Shortcuts** (or **Save to Files**, then open it from the Files app). On recent iOS versions, an **Arrive** automation built into the shortcut is shared along with it.
+6. **Agent automation notes (macOS Shortcuts app):**
+   - Clicks and keys sent while Shortcuts is in the background may not register (the window can sit off-screen). Request foreground control briefly for this step.
+   - After opening the editor, confirm the window title is the **duplicate**, not the original, before changing anything. Close any editor of the original first so stray keystrokes cannot land there.
+   - Set the header value programmatically and verify it by comparing against the expected string in code, so neither token is printed to logs.
+   - Delete the duplicate with **Edit -> Delete** (then confirm); the Delete key may go to another window.
+7. **Clean up:** delete the duplicate from the Mac's Shortcuts library (it syncs to the owner's iPhone via iCloud and would refresh the wrong pass there), and delete the exported `.shortcut` file.
 
 ---
 

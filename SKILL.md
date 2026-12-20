@@ -9,7 +9,7 @@ Follow the complete end-to-end autonomous deployment guide in `AGENT_SETUP.md` i
 
 ## Quick Execution Order
 1. Ask the user the single compact intake block in `AGENT_SETUP.md` Step 0 (hosting target, Apple Developer access, membership number/tier, Path A vs Path B for `device_id`, and optional headshot photo).
-2. Capture and verify `device_id` against a live Costco QR code (`npm run verify-qr`) before touching certificates.
+2. Capture and verify `device_id` against a live Costco QR code before touching certificates: run `mitmdump -s scripts/capture-device-id.py`, have the user use the Costco app for about a minute, then `npm run verify-qr -- <QR> --candidates device-id-candidates.txt --time <QR_TIME>`. For a family member on an existing server, ask the Step 0 item 6 checklist in one message.
 3. Generate the CSR, guide/create the Apple Pass Type ID certificate (`pass.cer` + WWDR G4), and convert to PEM in `./certs/`.
 4. Deploy with Docker + HTTPS (Tailscale Funnel recommended for zero-cost self-hosting) and verify `/health`.
 5. Prepare `@1x`/`@2x`/`@3x` headshot PNGs (auto-orient EXIF first), enroll the member (`manage-members.js add`), and send the single-use `#token=...` Safari install link.
