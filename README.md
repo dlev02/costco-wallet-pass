@@ -1,6 +1,16 @@
 # Costco Apple Wallet Pass Server
 
-Self-hosted, zero-dependency Node.js + Docker server that turns Costco's rotating 5-minute Digital Membership QR code into a **live-updating Apple Wallet pass** for **iPhone and Apple Watch** (entrance scanners, self-checkout, regular registers, and gas pumps), complete with your **member headshot** and **hands-free arrival auto-refresh**.
+Self-hosted, zero-dependency Node.js + Docker server that turns Costco's rotating 5-minute Digital Membership QR code into a **live-updating Apple Wallet pass** for **iPhone and Apple Watch**, complete with your **member headshot** and **hands-free arrival auto-refresh**.
+
+## In Apple Wallet
+
+![Demo of the iPhone membership pass and Apple Watch card](readme-overview.png)
+
+The iPhone pass shows when the QR code last refreshed and when it expires. The Watch preview shows the card before you open it. [iPhone pass](readme-iphone.png) · [Watch card](readme-watch.png) · [Pass details and manual refresh](readme-details.png)
+
+**Demo only:** These screenshots use a fictional member, a synthetic portrait and a demo QR code. This is an independent project, not an official Costco pass.
+
+Tested at the warehouse entrance, self-checkout and gas pumps. Staffed checkout hasn't been tested.
 
 ## Why This Exists
 
